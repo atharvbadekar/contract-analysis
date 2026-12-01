@@ -182,3 +182,33 @@ def test_settings_url_and_cors_normalization():
     assert cfg.cors_origins == ["https://app.vercel.app", "http://localhost:5173"]
     assert cfg.groq_api_key == "gsk_test_123"
 
+
+def test_groq_provider_sdk_compatible_kwargs():
+    from types import SimpleNamespace
+    from ai_engine.providers.groq_provider import GroqProvider
+    from ai_engine.providers.base import ModelDescriptor
+    from app.core.config import Settings
+
+    captured_kwargs = {}
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            captured_kwargs.update(kwargs)
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content='{"contract_type": "Service agreement"}'))],
+                usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15),
+            )
+
+    provider = GroqProvider(settings=Settings(groq_api_key="gsk_test_dummy"))
+    provider._model_registry = {
+        "fast": ModelDescriptor(model_id="openai/gpt-oss-20b", role="fast", available=True),
+        "primary": ModelDescriptor(model_id="openai/gpt-oss-120b", role="primary", available=True),
+    }
+    provider._client = SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
+
+    resp = provider.generate_json("sys", "user", model_role="fast", max_tokens=700)
+    assert resp.parsed_json == {"contract_type": "Service agreement"}
+    assert "reasoning_effort" not in captured_kwargs
+    assert captured_kwargs["max_tokens"] == 2048
+
+

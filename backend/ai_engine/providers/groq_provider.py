@@ -305,8 +305,6 @@ class GroqProvider(AIProvider):
                     "max_tokens": effective_max_tokens,
                     "response_format": {"type": "json_object"},
                 }
-                if is_gpt_oss:
-                    kwargs["reasoning_effort"] = "low" if model_role == "fast" else "medium"
                 completion = self.client.chat.completions.create(**kwargs)
                 latency_ms = int((time.perf_counter() - t0) * 1000)
                 content = (completion.choices[0].message.content or "").strip()

@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: aegis-ai-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: APP_NAME
+        value: AEGIS AI
+      - key: APP_ENV
+        value: production
+      - key: AI_PROVIDER
+        value: groq
+      - key: PRIMARY_MODEL
+        value: openai/gpt-oss-120b
+      - key: FAST_MODEL
+        value: openai/gpt-oss-20b
+      - key: VERIFIER_MODEL
+        value: ""
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: MAX_DOCUMENT_PAGES
+        value: "100"
+      - key: MAX_CONCURRENT_ANALYSES
+        value: "1"
+      - key: ALLOW_PAID_INFERENCE
+        value: "false"
+      - key: ENABLE_REMOTE_EMBEDDINGS
+        value: "false"
+      - key: ENABLE_EXTERNAL_OCR
+        value: "false"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false

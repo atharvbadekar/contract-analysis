@@ -1,0 +1,24 @@
+SYNTHETIC TEST MATERIAL - FOR RESEARCH AND SOFTWARE DEMONSTRATION ONLY
+
+ENTERPRISE SOFTWARE LICENSE AGREEMENT
+
+This Enterprise Software License Agreement ("Agreement") is entered into on April 10, 2026, by and between CloudCore Technologies Inc. ("Licensor") and Meridian Manufacturing Co. ("Licensee").
+
+1. LICENSE GRANT AND RESTRICTIONS
+1.1 Licensor grants Licensee a non-exclusive, non-transferable, revocable license to use the CloudCore ERP Suite solely for Licensee's internal business operations, limited to 500 named users (Volume Restriction).
+1.2 Affiliates of Licensee may access the software only upon execution of an affiliate addendum and payment of additional seat fees.
+
+2. FEES AND UNILATERAL AMENDMENTS
+Annual subscription fee is USD 85,000, payable within forty-five (45) days of invoice date. Licensor reserves the right to modify pricing and terms of this Agreement unilaterally upon ten (10) days notice posted on its website.
+
+3. WARRANTY AND DISCLAIMER
+Licensor warrants for a period of ninety (90) days from delivery that the Software will perform substantially in accordance with its documentation.
+
+4. UNCAPPED LIABILITY AND INDEMNIFICATION
+Licensee shall indemnify and hold Licensor harmless from all third-party claims arising out of Licensee's use of the Software, with NO CAP ON LICENSEE'S LIABILITY. Licensor's total aggregate liability is capped at USD 10,000.
+
+5. AUDIT RIGHTS AND POST-TERMINATION SERVICES
+Licensor may audit Licensee's systems and records once per calendar year upon 15 days notice. Upon termination, Licensor shall provide thirty (30) days of data export transition assistance at standard hourly rates.
+
+6. GOVERNING LAW
+Governed by the laws of England and Wales.

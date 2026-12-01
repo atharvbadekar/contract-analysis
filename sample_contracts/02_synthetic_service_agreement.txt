@@ -1,0 +1,35 @@
+SYNTHETIC TEST MATERIAL - FOR RESEARCH AND SOFTWARE DEMONSTRATION ONLY
+
+MASTER SERVICE AGREEMENT
+
+This Master Service Agreement ("Agreement") is entered into as of February 1, 2026 ("Effective Date"), between Apex Retail Systems Ltd. ("Customer") and NovaEdge Solutions LLC ("Service Provider").
+
+1. SCOPE OF SERVICES
+Service Provider shall deliver cloud data migration and analytics implementation services as described in Statement of Work #1. Deliverables shall undergo acceptance testing by Customer within 10 business days of delivery.
+
+2. FEES AND PAYMENT TERMS
+2.1 Customer shall pay undisputed invoices within thirty (30) days of receipt ("Net 30"). Late payments shall accrue interest at 1.5% per month.
+2.2 Total initial contract value is USD 120,000, payable in quarterly installments of USD 30,000.
+
+3. TERM AND AUTOMATIC RENEWAL
+This Agreement commences on the Effective Date and continues for an initial term of twelve (12) months ("Initial Term"), expiring on January 31, 2027. Thereafter, this Agreement shall automatically renew for successive twelve (12) month terms unless either party provides written notice of non-renewal at least sixty (60) days prior to the end of the then-current term.
+
+4. TERMINATION FOR CAUSE AND CONVENIENCE
+4.1 Either party may terminate for material breach if the breaching party fails to cure within thirty (30) days after written notice.
+4.2 Service Provider may terminate for convenience upon fifteen (15) days notice; Customer may not terminate for convenience during the Initial Term except upon payment of an early termination fee equal to 50% of remaining fees (liquidated damages).
+
+5. INTELLECTUAL PROPERTY OWNERSHIP ASSIGNMENT
+All custom software code, documentation, and deliverables created specifically by Service Provider for Customer under this Agreement shall be works made for hire and are hereby assigned exclusively to Customer upon full payment of applicable fees, except for Service Provider's pre-existing background tools.
+
+6. LIMITATION OF LIABILITY AND INDEMNIFICATION
+6.1 Except as provided in Section 6.2, Service Provider's aggregate liability under this Agreement shall not exceed the total fees paid by Customer in the twelve (12) months preceding the claim.
+6.2 Notwithstanding Section 6.1, each party's liability shall be uncapped for breaches of Confidentiality (Section 7), Intellectual Property indemnification obligations, and gross negligence or willful misconduct.
+
+7. CONFIDENTIALITY AND DATA PROTECTION
+Each party shall maintain the confidentiality of the other party's proprietary data. Service Provider shall maintain industry-standard security safeguards and notify Customer within 48 hours of any confirmed personal data breach.
+
+8. BILLING SCHEDULE EXCEPTION (CONFLICTING PAYMENT TERM TEST CASE)
+Notwithstanding Section 2.1, all expedited migration invoices issued under Schedule A shall be payable within fifteen (15) days of invoice receipt rather than thirty (30) days.
+
+9. GOVERNING LAW AND DISPUTE RESOLUTION
+This Agreement is governed by the laws of the State of New York. Any dispute shall be resolved in the state or federal courts located in New York County, New York.

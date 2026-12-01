@@ -1,0 +1,24 @@
+SYNTHETIC TEST MATERIAL - FOR RESEARCH AND SOFTWARE DEMONSTRATION ONLY
+
+VENDOR SUPPLY AGREEMENT
+
+This Vendor Supply Agreement ("Agreement") is made as of May 1, 2026 ("Effective Date"), by and between Metro Logistics Corp. ("Buyer") and Summit Hardware Supply Ltd. ("Vendor").
+
+1. EXCLUSIVITY AND MINIMUM COMMITMENT
+During the Term, Buyer agrees to purchase exclusively from Vendor all server rack hardware required for Buyer's regional facilities, subject to a minimum commitment of USD 250,000 per contract year.
+
+2. PRICING AND CONFLICTING PAYMENT TERMS
+2.1 Section 2.1 states that Buyer shall pay all Vendor invoices within forty-five (45) days of delivery ("Net 45").
+2.2 Section 2.2 (Payment Schedule B) states that all invoices are due and payable within fifteen (15) days of invoice date, and any overdue balance incurs a 5% penalty fee.
+
+3. ANTI-ASSIGNMENT AND CHANGE OF CONTROL
+Neither party may assign this Agreement without the prior written consent of the other party. Any merger or change of control of Vendor involving more than 50% voting equity transfer entitles Buyer to terminate immediately.
+
+4. INSURANCE AND RISK ALLOCATION
+Vendor shall maintain commercial general liability insurance of at least USD 2,000,000 per occurrence and name Buyer as an additional insured. Vendor's liability is capped at USD 500,000 per claim.
+
+5. AMBIGUOUS DELIVERABLE OBLIGATION
+Vendor shall use commercially reasonable efforts to deliver replacement parts "promptly as soon as practicable" after Buyer's request, without a specified SLA timeframe.
+
+6. GOVERNING LAW
+This Agreement is governed by the laws of the State of Texas.

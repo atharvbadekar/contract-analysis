@@ -1,0 +1,30 @@
+SYNTHETIC TEST MATERIAL - FOR RESEARCH AND SOFTWARE DEMONSTRATION ONLY
+
+MUTUAL NON-DISCLOSURE AGREEMENT
+
+This Mutual Non-Disclosure Agreement ("Agreement") is entered into and made effective as of January 15, 2026 ("Effective Date"), by and between Horizon Cloud Labs Inc., a Delaware corporation located at 400 Market Street, San Francisco, CA ("Discloser"), and Veridian Analytics Pvt. Ltd., located at 12 MG Road, Bengaluru, India ("Recipient").
+
+1. PURPOSE AND SCOPE
+The parties wish to explore a potential commercial software integration ("Permitted Purpose") and may disclose Confidential Information to each other.
+
+2. DEFINITION OF CONFIDENTIAL INFORMATION
+"Confidential Information" means any non-public technical, financial, or business information disclosed in written, electronic, or oral form and marked as confidential, or that reasonably should be understood to be confidential given the nature of the information.
+
+3. EXCLUSIONS FROM CONFIDENTIALITY
+Confidential Information does not include information that:
+(a) is or becomes publicly available without breach of this Agreement;
+(b) was lawfully known to the Recipient prior to disclosure;
+(c) is independently developed without use of Discloser's Confidential Information; or
+(d) is required to be disclosed pursuant to a valid court order, provided Recipient gives prompt prior written notice unless prohibited by law.
+
+4. CONFIDENTIALITY OBLIGATIONS AND TERM
+Recipient shall protect Confidential Information using at least reasonable care. The obligations under this Section 4 shall survive for three (3) years following expiration or termination of this Agreement. Either party may terminate this Agreement for convenience upon thirty (30) days prior written notice to the other party.
+
+5. NO LICENSE OR WARRANTY
+Nothing in this Agreement grants any license or intellectual property rights. ALL INFORMATION IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND.
+
+6. GOVERNING LAW
+This Agreement shall be governed by and construed in accordance with the laws of the State of California, without regard to conflict of law principles.
+
+7. LIMITATION OF LIABILITY
+[NOTE: Deliberate test gap — no explicit Limitation of Liability cap or Return/Destruction clause is included in this synthetic NDA.]

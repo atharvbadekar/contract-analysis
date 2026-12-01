@@ -1,0 +1,42 @@
+{
+  "label": "SYNTHETIC_TEST_ANNOTATIONS",
+  "contracts": {
+    "01_synthetic_nda.txt": {
+      "contract_type": "Non-disclosure agreement",
+      "expected_dates": ["January 15, 2026"],
+      "expected_governing_law": "California",
+      "expected_present_cuad": ["cuad_01_document_name", "cuad_02_parties", "cuad_04_effective_date", "cuad_08_governing_law", "cuad_16_termination_for_convenience"],
+      "deliberate_test_scenarios": ["missing_limitation_of_liability", "missing_return_or_destruction"]
+    },
+    "02_synthetic_service_agreement.txt": {
+      "contract_type": "Master service agreement",
+      "expected_dates": ["February 1, 2026", "January 31, 2027"],
+      "expected_monetary_amounts": ["USD 120,000", "USD 30,000"],
+      "expected_percentages": ["1.5%", "50%"],
+      "expected_governing_law": "New York",
+      "deliberate_test_scenarios": ["automatic_renewal", "uncapped_liability_carveout", "cross_referenced_payment_exception", "liquidated_damages", "ip_ownership_assignment"]
+    },
+    "03_synthetic_employment_agreement.txt": {
+      "contract_type": "Employment agreement",
+      "expected_dates": ["March 1, 2026"],
+      "expected_monetary_amounts": ["USD 165,000"],
+      "expected_governing_law": "California",
+      "deliberate_test_scenarios": ["broad_non_compete", "non_solicit_employees_customers", "ip_assignment", "asymmetric_termination_notice"]
+    },
+    "04_synthetic_software_license.txt": {
+      "contract_type": "Software license agreement",
+      "expected_dates": ["April 10, 2026"],
+      "expected_monetary_amounts": ["USD 85,000", "USD 10,000"],
+      "expected_governing_law": "England and Wales",
+      "deliberate_test_scenarios": ["unilateral_amendment", "uncapped_licensee_liability", "volume_restriction", "audit_rights", "warranty_duration_90_days", "post_termination_services"]
+    },
+    "05_synthetic_vendor_agreement.txt": {
+      "contract_type": "Vendor agreement",
+      "expected_dates": ["May 1, 2026"],
+      "expected_monetary_amounts": ["USD 250,000", "USD 2,000,000", "USD 500,000"],
+      "expected_percentages": ["50%", "5%"],
+      "expected_governing_law": "Texas",
+      "deliberate_test_scenarios": ["conflicting_payment_deadlines", "exclusivity", "minimum_commitment", "change_of_control", "insurance", "ambiguous_obligations"]
+    }
+  }
+}

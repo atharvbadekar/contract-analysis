@@ -1,0 +1,24 @@
+SYNTHETIC TEST MATERIAL - FOR RESEARCH AND SOFTWARE DEMONSTRATION ONLY
+
+EMPLOYMENT AGREEMENT
+
+This Employment Agreement ("Agreement") is effective as of March 1, 2026 ("Effective Date"), between Quantum FinTech Corp. ("Employer") and Priya Nair ("Employee").
+
+1. POSITION AND COMPENSATION
+Employer employs Employee as Senior Machine Learning Architect at an annual base salary of USD 165,000, payable bi-weekly.
+
+2. CONFIDENTIALITY AND PROPRIETARY RIGHTS
+Employee shall hold all trade secrets, source code, and customer lists in strict confidence during and after employment.
+
+3. INTELLECTUAL PROPERTY ASSIGNMENT
+Employee hereby assigns to Employer all right, title, and interest in any inventions, software, or discoveries conceived or developed by Employee during employment that relate to Employer's business or use Employer resources.
+
+4. RESTRICTIVE COVENANTS (NON-COMPETE & NON-SOLICIT)
+4.1 For a period of twenty-four (24) months following termination of employment for any reason, Employee shall not directly or indirectly work for any competing financial technology business anywhere worldwide (Non-Compete).
+4.2 For twelve (12) months post-termination, Employee shall not solicit any employees or customers of Employer.
+
+5. TERMINATION
+Employer may terminate this Agreement at any time with or without cause upon thirty (30) days written notice. Employee must provide sixty (60) days written notice prior to voluntary resignation.
+
+6. GOVERNING LAW
+This Agreement shall be governed by the laws of the State of California.

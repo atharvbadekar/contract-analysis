@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { Shield } from 'lucide-react';
-import { isSupabaseConfigured, supabase } from '../services/supabase';
+import { isSupabaseConfigured, supabase, supabaseConfigError } from '../services/supabase';
 import { Button, Card } from '../components/ui/Primitives';
 
 const authSchema = z.object({
@@ -20,6 +20,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'reset' }> = ({ m
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
 
   const {
     register,
@@ -29,12 +30,13 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'reset' }> = ({ m
 
   const onSubmit = async (values: AuthFormValues) => {
     if (!supabase || !isSupabaseConfigured) {
-      toast.error('Supabase credentials (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) are not configured.');
+      toast.error(supabaseConfigError || 'Supabase credentials (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) are not configured.');
       return;
     }
 
     setSubmitting(true);
     setInfoMessage(null);
+    setErrorDetail(null);
     try {
       if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({
@@ -69,7 +71,15 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'reset' }> = ({ m
         setInfoMessage('Password reset email dispatched if an account exists for that address.');
       }
     } catch (err: any) {
-      toast.error(err?.message || 'Authentication error');
+      const msg = err?.message || 'Authentication error';
+      if (/invalid path/i.test(msg)) {
+        setErrorDetail(
+          `${msg}. Verify that VITE_SUPABASE_URL is set strictly to your root Project URL (https://<project-ref>.supabase.co) without /rest/v1, /auth/v1, or trailing paths, and redeploy Vercel after updating env vars.`
+        );
+      } else {
+        setErrorDetail(msg);
+      }
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -93,13 +103,23 @@ export const AuthPage: React.FC<{ mode: 'login' | 'register' | 'reset' }> = ({ m
         </div>
 
         {!isSupabaseConfigured && (
-          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300">
-            Frontend environment variables <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> are not set yet.
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+            {supabaseConfigError || (
+              <>
+                Frontend environment variables <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> are not set yet.
+              </>
+            )}
+          </div>
+        )}
+
+        {errorDetail && (
+          <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-300">
+            {errorDetail}
           </div>
         )}
 
         {infoMessage && (
-          <div className="rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 text-xs text-teal-300">
+          <div className="rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 text-xs text-teal-700 dark:text-teal-300">
             {infoMessage}
           </div>
         )}

@@ -54,7 +54,16 @@ class Settings(BaseSettings):
     @field_validator("allowed_origins")
     @classmethod
     def normalize_origins(cls, v: str) -> str:
-        return v.strip()
+        return v.strip().strip('"').strip("'")
+
+    @field_validator("supabase_url")
+    @classmethod
+    def normalize_supabase_url(cls, v: str) -> str:
+        cleaned = v.strip().strip('"').strip("'").strip().rstrip("/")
+        for suffix in ("/rest/v1", "/auth/v1", "/storage/v1"):
+            if cleaned.lower().endswith(suffix):
+                cleaned = cleaned[: -len(suffix)]
+        return cleaned.rstrip("/")
 
     @property
     def cors_origins(self) -> List[str]:

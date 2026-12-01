@@ -1,7 +1,8 @@
 import { supabase } from './supabase';
 import { useUIStore } from '../stores/uiStore';
 
-const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:8000').replace(/\/$/, '');
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:8000';
+const API_BASE = rawApiBase.trim().replace(/^["']|["']$/g, '').trim().replace(/\/+$/, '');
 
 export class ApiError extends Error {
   status: number;

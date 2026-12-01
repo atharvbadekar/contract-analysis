@@ -594,11 +594,15 @@ class ContractAnalysisOrchestrator:
             retriever = ContractRetriever(chunks)
             reviewing_party = run.get("reviewing_party") or "Customer"
             contract_type = run.get("predicted_contract_type") or contract.get("contract_type") or "Other"
+            existing_clauses = self.db.select("clause_findings", org_id, filters={"analysis_run_id": run_id})
+            done_cat_ids = {c.get("category_id") for c in existing_clauses if c.get("category_id")}
 
             # Group CUAD categories to stay within free-tier API quotas
             groups: dict[str, list[dict[str, Any]]] = {}
             unprocessed_cats: list[dict[str, Any]] = []
             for cat in CUAD_41_CATEGORIES:
+                if cat["id"] in done_cat_ids:
+                    continue
                 if mode == "fast" and cat["id"] not in FAST_MODE_CORE_CATEGORY_IDS:
                     unprocessed_cats.append(cat)
                     continue
@@ -688,13 +692,16 @@ class ContractAnalysisOrchestrator:
                 )
 
             # Extended non-CUAD contract categories (kept separate from CUAD_41)
-            ext_query = " ".join(c["name"] + " " + c["description"] for c in EXTENDED_CONTRACT_CATEGORIES)
+            remaining_ext = [c for c in EXTENDED_CONTRACT_CATEGORIES if c["id"] not in done_cat_ids]
+            if not remaining_ext:
+                return {"cuad_processed": inserted_count, "extended_processed": 0}
+            ext_query = " ".join(c["name"] + " " + c["description"] for c in remaining_ext)
             ext_chunks = [r.chunk for r in retriever.retrieve(ext_query, top_k=8)] or searchable_chunks[:6]
             ext_prompt = GROUPED_CLAUSE_PROMPT_V1.format(
                 reviewing_party=reviewing_party,
                 contract_type=contract_type,
                 categories_json=json.dumps(
-                    [{"category_id": c["id"], "category_name": c["name"], "description": c["description"]} for c in EXTENDED_CONTRACT_CATEGORIES],
+                    [{"category_id": c["id"], "category_name": c["name"], "description": c["description"]} for c in remaining_ext],
                     ensure_ascii=False,
                 ),
                 evidence_block=wrap_untrusted_evidence(ext_chunks),
@@ -714,7 +721,7 @@ class ContractAnalysisOrchestrator:
                 if isinstance(f, dict)
             }
             ext_rows = []
-            for cat in EXTENDED_CONTRACT_CATEGORIES:
+            for cat in remaining_ext:
                 f = ext_by_id.get(cat["id"], {})
                 p_status = f.get("presence_status", "not_found")
                 if p_status not in ("present", "not_found", "ambiguous", "conflicting", "not_applicable"):

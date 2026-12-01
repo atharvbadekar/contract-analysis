@@ -43,8 +43,36 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+class CatchUnhandledExceptionMiddleware:
+    """ASGI middleware inside CORSMiddleware so unexpected exceptions return JSON with CORS headers."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        try:
+            await self.app(scope, receive, send)
+        except Exception as exc:
+            logger.exception("Unhandled backend exception on %s %s", scope.get("method"), scope.get("path"))
+            resp = JSONResponse(
+                status_code=500,
+                content={
+                    "error": {
+                        "code": "internal_server_error",
+                        "message": f"Internal server error: {exc}",
+                        "details": {},
+                    }
+                },
+            )
+            await resp(scope, receive, send)
+
+
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(SimpleRateLimitMiddleware, max_requests_per_minute=120)
+app.add_middleware(CatchUnhandledExceptionMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

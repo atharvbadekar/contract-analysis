@@ -75,7 +75,7 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
       throw err;
     }
     throw new ApiError(
-      `Cannot reach backend API at ${API_BASE}. Check that Render is running, VITE_API_BASE_URL is set correctly, and Render ALLOWED_ORIGINS includes ${window.location.origin}.`,
+      `Cannot reach backend API at ${API_BASE}. Render free-tier services may take 30–60s to wake up or finish redeploying; wait briefly and retry. Otherwise check VITE_API_BASE_URL and Render ALLOWED_ORIGINS (${window.location.origin}).`,
       0,
       'network_or_cors_error'
     );

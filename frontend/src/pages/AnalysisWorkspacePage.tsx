@@ -51,6 +51,8 @@ export const AnalysisWorkspacePage: React.FC = () => {
   const [presenceFilter, setPresenceFilter] = useState('all');
   const [questionInput, setQuestionInput] = useState('');
   const [advancing, setAdvancing] = useState(false);
+  const [advanceFailures, setAdvanceFailures] = useState(0);
+  const [advancePausedError, setAdvancePausedError] = useState<string | null>(null);
 
   const { data: contractDetail, isLoading: loadingDetail } = useQuery({
     queryKey: ['contract', contractId],
@@ -105,29 +107,38 @@ export const AnalysisWorkspacePage: React.FC = () => {
 
   const currentJob = jobSnapshot?.job || latestJob;
 
-  // Bounded cooperative job advancement while workspace is open
+  // Bounded cooperative job advancement with backoff while workspace is open
   useEffect(() => {
     if (!currentJob) return;
     const terminal = ['completed', 'failed', 'cancelled', 'rate_limited', 'partially_completed'];
-    if (terminal.includes(currentJob.status) || advancing) return;
+    if (terminal.includes(currentJob.status) || advancing || advancePausedError) return;
 
+    const delayMs = advanceFailures === 0 ? 1200 : Math.min(10000, 3000 * advanceFailures);
     const timer = window.setTimeout(async () => {
       setAdvancing(true);
       try {
         const res = await aegisApi.advanceJob(currentJob.id, 1);
+        setAdvanceFailures(0);
+        setAdvancePausedError(null);
         await refetchJob();
         if (res?.job?.status === 'completed' || (res?.job?.completed_stages || 0) >= 4) {
           await refetchAnalysis();
         }
       } catch (err: any) {
-        toast.error(err?.message || 'Stage execution interrupted; job checkpoint saved.');
+        const msg = err?.message || 'Stage execution interrupted; job checkpoint saved.';
+        const nextFails = advanceFailures + 1;
+        setAdvanceFailures(nextFails);
+        if (nextFails >= 3) {
+          setAdvancePausedError(msg);
+          toast.error(msg);
+        }
       } finally {
         setAdvancing(false);
       }
-    }, 1200);
+    }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [currentJob, advancing, refetchJob, refetchAnalysis]);
+  }, [currentJob, advancing, advanceFailures, advancePausedError, refetchJob, refetchAnalysis]);
 
   const resumeMut = useMutation({
     mutationFn: (jobId: string) => aegisApi.resumeJob(jobId),
@@ -298,8 +309,29 @@ export const AnalysisWorkspacePage: React.FC = () => {
               <Play className="h-3.5 w-3.5" /> Run Analysis
             </Button>
           )}
+          {advancePausedError && currentJob && !['completed', 'failed', 'cancelled'].includes(currentJob.status) && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setAdvanceFailures(0);
+                setAdvancePausedError(null);
+                refetchJob();
+              }}
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Retry Stage
+            </Button>
+          )}
           {currentJob && ['rate_limited', 'partially_completed', 'failed'].includes(currentJob.status) && (
-            <Button size="sm" variant="secondary" onClick={() => resumeMut.mutate(currentJob.id)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setAdvanceFailures(0);
+                setAdvancePausedError(null);
+                resumeMut.mutate(currentJob.id);
+              }}
+            >
               <RefreshCw className="h-3.5 w-3.5" /> Resume from Checkpoint
             </Button>
           )}
@@ -326,8 +358,8 @@ export const AnalysisWorkspacePage: React.FC = () => {
               style={{ width: `${currentJob.progress_percent}%` }}
             />
           </div>
-          {currentJob.error_message && (
-            <p className="mt-2 text-xs text-amber-400">{currentJob.error_message}</p>
+          {(advancePausedError || currentJob.error_message) && (
+            <p className="mt-2 text-xs text-amber-400">{advancePausedError || currentJob.error_message}</p>
           )}
         </Card>
       )}

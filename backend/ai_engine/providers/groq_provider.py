@@ -293,6 +293,8 @@ class GroqProvider(AIProvider):
         for attempt in range(1, max_attempts + 1):
             t0 = time.perf_counter()
             try:
+                is_gpt_oss = "gpt-oss" in model_id.lower()
+                effective_max_tokens = max(max_tokens, 2048) if is_gpt_oss else max_tokens
                 kwargs: dict[str, Any] = {
                     "model": model_id,
                     "messages": [
@@ -300,9 +302,11 @@ class GroqProvider(AIProvider):
                         {"role": "user", "content": user_prompt},
                     ],
                     "temperature": temperature,
-                    "max_tokens": max_tokens,
+                    "max_tokens": effective_max_tokens,
                     "response_format": {"type": "json_object"},
                 }
+                if is_gpt_oss:
+                    kwargs["reasoning_effort"] = "low" if model_role == "fast" else "medium"
                 completion = self.client.chat.completions.create(**kwargs)
                 latency_ms = int((time.perf_counter() - t0) * 1000)
                 content = (completion.choices[0].message.content or "").strip()
@@ -373,8 +377,13 @@ class GroqProvider(AIProvider):
                     organization_id, job_id, model_id, operation,
                     0, 0, 0, latency_ms, "error", code
                 )
-                # If response_format json_object rejected by model, retry once without response_format
-                if attempt == 1 and "response_format" in str(exc).lower():
+                # If response_format or reasoning_effort rejected by model, retry once with base chat params
+                err_lower = str(exc).lower()
+                if attempt == 1 and (
+                    "response_format" in err_lower
+                    or "reasoning_effort" in err_lower
+                    or "json" in err_lower
+                ):
                     try:
                         t1 = time.perf_counter()
                         completion = self.client.chat.completions.create(
@@ -384,7 +393,7 @@ class GroqProvider(AIProvider):
                                 {"role": "user", "content": user_prompt},
                             ],
                             temperature=temperature,
-                            max_tokens=max_tokens,
+                            max_tokens=max(max_tokens, 2048) if "gpt-oss" in model_id.lower() else max_tokens,
                         )
                         lat2 = int((time.perf_counter() - t1) * 1000)
                         content = (completion.choices[0].message.content or "").strip()

@@ -110,6 +110,47 @@ class SupabaseProvider(DatabaseAndStorageProvider):
         if preferred_org_id:
             # Explicit org requested, but user is not a member
             raise AuthorizationError("Access denied for the requested organization.")
+
+        # Self-heal: if user signed up before DB triggers were applied, provision profile + workspace
+        try:
+            email = ""
+            full_name = "Workspace Owner"
+            try:
+                user_resp = self.admin.auth.admin.get_user_by_id(user_id)
+                auth_user = getattr(user_resp, "user", None)
+                if auth_user:
+                    email = getattr(auth_user, "email", "") or ""
+                    meta = getattr(auth_user, "user_metadata", None) or {}
+                    full_name = meta.get("full_name") or (email.split("@")[0] if email else full_name)
+            except Exception:
+                pass
+
+            existing_profile = (
+                self.admin.table("profiles").select("id, default_organization_id").eq("id", user_id).limit(1).execute().data
+                or []
+            )
+            if not existing_profile:
+                self.admin.table("profiles").insert(
+                    {"id": user_id, "email": email, "full_name": full_name}
+                ).execute()
+
+            slug = f"org-{user_id.replace('-', '')[:12]}"
+            org_rows = (
+                self.admin.table("organizations")
+                .insert({"name": "Personal Workspace", "slug": slug, "created_by": user_id})
+                .execute()
+                .data
+                or []
+            )
+            if org_rows:
+                org_id = org_rows[0]["id"]
+                self.admin.table("organization_members").insert(
+                    {"organization_id": org_id, "user_id": user_id, "role": "Owner"}
+                ).execute()
+                self.admin.table("profiles").update({"default_organization_id": org_id}).eq("id", user_id).execute()
+                return {"organization_id": org_id, "role": "Owner"}
+        except Exception:
+            pass
         return None
 
     def select(
@@ -173,11 +214,22 @@ class SupabaseProvider(DatabaseAndStorageProvider):
         self.admin.table(table).delete().eq("id", record_id).eq("organization_id", organization_id).execute()
 
     def upload_bytes(self, bucket: str, path: str, content: bytes, content_type: str) -> str:
-        self.admin.storage.from_(bucket).upload(
-            path=path,
-            file=content,
-            file_options={"content-type": content_type, "upsert": "true"},
-        )
+        try:
+            self.admin.storage.from_(bucket).upload(
+                path=path,
+                file=content,
+                file_options={"content-type": content_type, "upsert": "true"},
+            )
+        except Exception as exc:
+            if "bucket" in str(exc).lower() and "not found" in str(exc).lower():
+                self.admin.storage.create_bucket(bucket, options={"public": False})
+                self.admin.storage.from_(bucket).upload(
+                    path=path,
+                    file=content,
+                    file_options={"content-type": content_type, "upsert": "true"},
+                )
+            else:
+                raise
         return path
 
     def download_bytes(self, bucket: str, path: str) -> bytes:
@@ -193,12 +245,38 @@ class SupabaseProvider(DatabaseAndStorageProvider):
         self.admin.storage.from_(bucket).remove([path])
 
     def claim_job(self, job_id: str, worker_id: str, lease_seconds: int = 120) -> Optional[dict[str, Any]]:
-        resp = self.admin.rpc(
-            "claim_analysis_job",
-            {"p_job_id": job_id, "p_worker_id": worker_id, "p_lease_seconds": lease_seconds},
-        ).execute()
-        rows = resp.data or []
-        return rows[0] if rows else None
+        try:
+            resp = self.admin.rpc(
+                "claim_analysis_job",
+                {"p_job_id": job_id, "p_worker_id": worker_id, "p_lease_seconds": lease_seconds},
+            ).execute()
+            rows = resp.data or []
+            return rows[0] if rows else None
+        except Exception as exc:
+            # Fallback if migration 002_atomic_job_claim.sql has not been applied yet
+            if "claim_analysis_job" in str(exc) or "PGRST202" in str(exc):
+                from datetime import timedelta
+
+                now = datetime.now(timezone.utc)
+                expires = (now + timedelta(seconds=lease_seconds)).isoformat()
+                rows = (
+                    self.admin.table("analysis_jobs")
+                    .update(
+                        {
+                            "lease_owner": worker_id,
+                            "lease_expires_at": expires,
+                            "started_at": now.isoformat(),
+                            "updated_at": now.isoformat(),
+                        }
+                    )
+                    .eq("id", job_id)
+                    .not_.in_("status", ["completed", "failed", "cancelled"])
+                    .execute()
+                    .data
+                    or []
+                )
+                return rows[0] if rows else None
+            raise
 
     def health_check(self) -> bool:
         try:

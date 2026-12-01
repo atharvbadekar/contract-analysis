@@ -168,3 +168,17 @@ def test_transparent_risk_score_refuses_incomplete_docs():
     )
     assert scored["score"] == 15.0
     assert scored["coverage_percent"] == 100.0
+
+
+def test_settings_url_and_cors_normalization():
+    from app.core.config import Settings
+
+    cfg = Settings(
+        supabase_url=' "https://xyzproject.supabase.co/rest/v1/" ',
+        allowed_origins=' "https://app.vercel.app/", http://localhost:5173/ ',
+        groq_api_key=' "gsk_test_123" ',
+    )
+    assert cfg.supabase_url == "https://xyzproject.supabase.co"
+    assert cfg.cors_origins == ["https://app.vercel.app", "http://localhost:5173"]
+    assert cfg.groq_api_key == "gsk_test_123"
+

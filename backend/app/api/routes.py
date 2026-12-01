@@ -342,8 +342,11 @@ async def upload_contract(
         )
         contract = c_rows[0]
 
+    import re
+
+    safe_filename = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._") or "contract"
     version_uuid = str(uuid.uuid4())
-    storage_path = f"{org_id}/{contract['id']}/{version_uuid}_{filename}"
+    storage_path = f"{org_id}/{contract['id']}/{version_uuid}_{safe_filename}"
     db.upload_bytes("contracts-private", storage_path, raw_bytes, processed.mime_type)
 
     ver_rows = db.insert(

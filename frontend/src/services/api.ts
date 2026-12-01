@@ -30,6 +30,16 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     ...((options.headers as Record<string, string>) || {}),
   };
 
+  const isLocalHostPage =
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (!isLocalHostPage && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(API_BASE)) {
+    throw new ApiError(
+      `VITE_API_BASE_URL is not configured for production (currently ${API_BASE}). Set VITE_API_BASE_URL to your Render backend URL in Vercel Environment Variables and redeploy.`,
+      0,
+      'missing_api_base_url'
+    );
+  }
+
   // Honest Render free-tier cold-start detector (triggers only after 2.5s delay, never fakes progress)
   const coldStartTimer = window.setTimeout(() => {
     useUIStore.getState().setColdStartActive(true);
@@ -58,10 +68,17 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
       return (await res.json()) as T;
     }
     return (await res.blob()) as unknown as T;
-  } catch (err) {
+  } catch (err: any) {
     window.clearTimeout(coldStartTimer);
     useUIStore.getState().setColdStartActive(false);
-    throw err;
+    if (err instanceof ApiError) {
+      throw err;
+    }
+    throw new ApiError(
+      `Cannot reach backend API at ${API_BASE}. Check that Render is running, VITE_API_BASE_URL is set correctly, and Render ALLOWED_ORIGINS includes ${window.location.origin}.`,
+      0,
+      'network_or_cors_error'
+    );
   }
 }
 

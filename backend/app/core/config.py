@@ -51,6 +51,18 @@ class Settings(BaseSettings):
     daily_token_budget_default: int = Field(default=150000)
     daily_request_budget_default: int = Field(default=900)
 
+    @field_validator(
+        "groq_api_key",
+        "supabase_anon_key",
+        "supabase_service_role_key",
+        "primary_model",
+        "fast_model",
+        "verifier_model",
+    )
+    @classmethod
+    def clean_secret_or_model(cls, v: str) -> str:
+        return v.strip().strip('"').strip("'").strip()
+
     @field_validator("allowed_origins")
     @classmethod
     def normalize_origins(cls, v: str) -> str:
@@ -67,7 +79,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> List[str]:
-        origins = [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+        origins = [
+            o.strip().strip('"').strip("'").rstrip("/")
+            for o in self.allowed_origins.split(",")
+            if o.strip()
+        ]
         return origins or ["http://localhost:5173"]
 
     @property

@@ -26,7 +26,7 @@ import { Button, Card, EmptyState, Skeleton } from '../components/ui/Primitives'
 const PIE_COLORS = ['#7C3AED', '#14B8A6', '#3B82F6', '#F59E0B', '#EF4444', '#64748B'];
 
 export const DashboardPage: React.FC = () => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard'],
     queryFn: aegisApi.dashboard,
   });
@@ -50,6 +50,7 @@ export const DashboardPage: React.FC = () => {
         icon={<AlertTriangle className="h-6 w-6" />}
         title="Unable to load dashboard"
         description={(error as Error).message}
+        action={<Button onClick={() => refetch()}>Retry Connection</Button>}
       />
     );
   }

@@ -318,22 +318,25 @@ class ContractAnalysisOrchestrator:
                         chunks_by_id=chunks_by_id,
                     )
                     latency_ms = int((time.perf_counter() - t0) * 1000)
+                    is_partial_stage = bool(summary_meta.pop("_stage_incomplete", False))
                     self.db.update(
                         "analysis_stages",
                         stage["id"],
                         organization_id,
                         {
-                            "status": "completed",
+                            "status": "pending" if is_partial_stage else "completed",
                             "latency_ms": latency_ms,
                             "output_summary": summary_meta,
                             "error_message": None,
-                            "completed_at": _now_iso(),
+                            "completed_at": None if is_partial_stage else _now_iso(),
                         },
                     )
                     executed += 1
                     # Refresh run in case stage updated it
                     run = self.db.select("analysis_runs", organization_id, filters={"id": run["id"]}, limit=1)[0]
                     contract = self.db.get_by_id("contracts", contract["id"], organization_id) or contract
+                    if is_partial_stage:
+                        break
 
                 except (RateLimitExceededError, QuotaExhaustedError) as rl_exc:
                     self.db.update(
@@ -609,13 +612,20 @@ class ContractAnalysisOrchestrator:
                 groups.setdefault(cat["group"], []).append(cat)
 
             inserted_count = 0
+            groups_processed_this_call = 0
+            max_groups_per_call = 2
+            remaining_groups = False
+
             for grp_name in CUAD_GROUP_ORDER:
                 cats = groups.get(grp_name)
                 if not cats:
                     continue
+                if groups_processed_this_call >= max_groups_per_call:
+                    remaining_groups = True
+                    break
                 query = " ".join(c["name"] + " " + c["description"] for c in cats)
-                retrieved = retriever.retrieve(query, top_k=7)
-                ctx_chunks = [r.chunk for r in retrieved] or searchable_chunks[:6]
+                retrieved = retriever.retrieve(query, top_k=4)
+                ctx_chunks = [r.chunk for r in retrieved] or searchable_chunks[:4]
                 prompt = GROUPED_CLAUSE_PROMPT_V1.format(
                     reviewing_party=reviewing_party,
                     contract_type=contract_type,
@@ -671,6 +681,10 @@ class ContractAnalysisOrchestrator:
                     )
                 self.db.insert("clause_findings", batch_rows)
                 inserted_count += len(batch_rows)
+                groups_processed_this_call += 1
+
+            if remaining_groups:
+                return {"_stage_incomplete": True, "cuad_processed_batch": inserted_count}
 
             if unprocessed_cats:
                 self.db.insert(
@@ -696,7 +710,7 @@ class ContractAnalysisOrchestrator:
             if not remaining_ext:
                 return {"cuad_processed": inserted_count, "extended_processed": 0}
             ext_query = " ".join(c["name"] + " " + c["description"] for c in remaining_ext)
-            ext_chunks = [r.chunk for r in retriever.retrieve(ext_query, top_k=8)] or searchable_chunks[:6]
+            ext_chunks = [r.chunk for r in retriever.retrieve(ext_query, top_k=4)] or searchable_chunks[:4]
             ext_prompt = GROUPED_CLAUSE_PROMPT_V1.format(
                 reviewing_party=reviewing_party,
                 contract_type=contract_type,
@@ -755,9 +769,9 @@ class ContractAnalysisOrchestrator:
             retriever = ContractRetriever(chunks)
             retrieved = retriever.retrieve(
                 "liability indemnification renewal termination unilateral amendment intellectual property non-compete payment penalty warranty audit exclusivity",
-                top_k=10,
+                top_k=5,
             )
-            ctx_chunks = [r.chunk for r in retrieved] or searchable_chunks[:8]
+            ctx_chunks = [r.chunk for r in retrieved] or searchable_chunks[:5]
             pb_summary = {
                 "name": (playbook or {}).get("name", "Default Illustrative Policy"),
                 "preferred_payment_days": (playbook or {}).get("preferred_payment_days", 30),
@@ -820,9 +834,9 @@ class ContractAnalysisOrchestrator:
             retriever = ContractRetriever(chunks)
             retrieved = retriever.retrieve(
                 "shall must deliver pay notify report renew deadline within days business days invoice",
-                top_k=9,
+                top_k=5,
             )
-            ctx_chunks = [r.chunk for r in retrieved] or searchable_chunks[:7]
+            ctx_chunks = [r.chunk for r in retrieved] or searchable_chunks[:5]
             prompt = OBLIGATION_EXTRACTION_PROMPT_V1.format(
                 evidence_block=wrap_untrusted_evidence(ctx_chunks)
             )
@@ -884,7 +898,7 @@ class ContractAnalysisOrchestrator:
             ctype = run.get("predicted_contract_type") or contract.get("contract_type") or "Other"
             checklist = MISSING_PROVISION_CHECKLISTS.get(ctype, DEFAULT_MISSING_CHECKLIST)
             chk_query = " ".join(name for name, _ in checklist)
-            chk_chunks = [r.chunk for r in retriever.retrieve(chk_query, top_k=8)] or searchable_chunks[:7]
+            chk_chunks = [r.chunk for r in retriever.retrieve(chk_query, top_k=4)] or searchable_chunks[:5]
             mp_prompt = MISSING_PROVISION_PROMPT_V1.format(
                 contract_type=ctype,
                 checklist_json=json.dumps([{"name": n, "relevance": rel} for n, rel in checklist]),
@@ -926,9 +940,9 @@ class ContractAnalysisOrchestrator:
                 r.chunk
                 for r in retriever.retrieve(
                     "payment days notice period termination liability cap renewal ownership precedence notwithstanding",
-                    top_k=10,
+                    top_k=5,
                 )
-            ] or searchable_chunks[:8]
+            ] or searchable_chunks[:5]
             con_prompt = CONTRADICTION_DETECTION_PROMPT_V1.format(
                 evidence_block=wrap_untrusted_evidence(con_chunks)
             )

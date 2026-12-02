@@ -54,6 +54,7 @@ class GroqProvider(AIProvider):
         self._discovered_models: list[dict[str, Any]] = []
         self._last_discovery_at: Optional[str] = None
         self._discovery_error: Optional[str] = None
+        self._last_live_call_ts: float = 0.0
 
     @property
     def client(self) -> Groq:
@@ -291,6 +292,11 @@ class GroqProvider(AIProvider):
         last_error: Optional[Exception] = None
 
         for attempt in range(1, max_attempts + 1):
+            # Respectful pacing between live Groq API calls to reduce free-tier TPM/RPM bursts
+            elapsed_since_last = time.monotonic() - self._last_live_call_ts
+            if self._last_live_call_ts > 0 and elapsed_since_last < 1.5:
+                time.sleep(1.5 - elapsed_since_last)
+
             t0 = time.perf_counter()
             try:
                 is_gpt_oss = "gpt-oss" in model_id.lower()
@@ -306,6 +312,7 @@ class GroqProvider(AIProvider):
                     "response_format": {"type": "json_object"},
                 }
                 completion = self.client.chat.completions.create(**kwargs)
+                self._last_live_call_ts = time.monotonic()
                 latency_ms = int((time.perf_counter() - t0) * 1000)
                 content = (completion.choices[0].message.content or "").strip()
                 usage = getattr(completion, "usage", None)
@@ -336,24 +343,36 @@ class GroqProvider(AIProvider):
                 return ai_resp
 
             except RateLimitError as exc:
+                self._last_live_call_ts = time.monotonic()
                 latency_ms = int((time.perf_counter() - t0) * 1000)
-                retry_after = None
+                retry_after: Optional[int] = None
                 resp = getattr(exc, "response", None)
                 if resp is not None and hasattr(resp, "headers"):
                     ra = resp.headers.get("retry-after")
-                    if ra and str(ra).isdigit():
-                        retry_after = int(ra)
+                    if ra:
+                        try:
+                            retry_after = max(1, int(float(ra)) + 1)
+                        except ValueError:
+                            pass
+                if retry_after is None:
+                    m = re.search(r"try again in\s+([0-9]+(?:\.[0-9]+)?)\s*(ms|s)", str(exc), re.IGNORECASE)
+                    if m:
+                        val = float(m.group(1))
+                        unit = m.group(2).lower()
+                        retry_after = max(1, int(val / 1000.0) + 1 if unit == "ms" else int(val) + 1)
+
                 self._log_usage(
                     organization_id, job_id, model_id, operation,
                     0, 0, 0, latency_ms, "rate_limited", "429"
                 )
-                if attempt < max_attempts and (retry_after is None or retry_after <= 8):
-                    time.sleep(retry_after if retry_after else min(6, 2 ** attempt))
+                wait_sec = retry_after if retry_after is not None else min(12, 4 * attempt)
+                if attempt < max_attempts and wait_sec <= 22:
+                    time.sleep(wait_sec)
                     last_error = exc
                     continue
                 raise RateLimitExceededError(
-                    "Groq free-tier rate limit reached. Completed stages are persisted and ready to resume.",
-                    retry_after_seconds=retry_after,
+                    f"Groq free-tier rate limit reached (suggested wait ~{wait_sec}s). Completed stages are persisted and ready to resume.",
+                    retry_after_seconds=wait_sec,
                 ) from exc
 
             except APITimeoutError as exc:

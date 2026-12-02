@@ -186,7 +186,7 @@ class ContractRetriever:
                         break
 
         results: list[RetrievalResult] = []
-        for idx in selected_indices[: top_k + 4]:
+        for idx in selected_indices[: top_k + 2]:
             chunk = self.searchable_chunks[idx]
             cid = str(chunk.get("id") or chunk.get("chunk_index"))
             c_tokens = set(tokenize(chunk.get("content", "")))

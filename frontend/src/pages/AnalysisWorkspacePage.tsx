@@ -53,6 +53,8 @@ export const AnalysisWorkspacePage: React.FC = () => {
   const [advancing, setAdvancing] = useState(false);
   const [advanceFailures, setAdvanceFailures] = useState(0);
   const [advancePausedError, setAdvancePausedError] = useState<string | null>(null);
+  const [rateLimitCountdown, setRateLimitCountdown] = useState<number | null>(null);
+  const [autoResumeRateLimit, setAutoResumeRateLimit] = useState(true);
 
   const { data: contractDetail, isLoading: loadingDetail } = useQuery({
     queryKey: ['contract', contractId],
@@ -113,7 +115,7 @@ export const AnalysisWorkspacePage: React.FC = () => {
     const terminal = ['completed', 'failed', 'cancelled', 'rate_limited', 'partially_completed'];
     if (terminal.includes(currentJob.status) || advancing || advancePausedError) return;
 
-    const delayMs = advanceFailures === 0 ? 1200 : Math.min(10000, 3000 * advanceFailures);
+    const delayMs = advanceFailures === 0 ? 1500 : Math.min(10000, 3000 * advanceFailures);
     const timer = window.setTimeout(async () => {
       setAdvancing(true);
       try {
@@ -143,11 +145,39 @@ export const AnalysisWorkspacePage: React.FC = () => {
   const resumeMut = useMutation({
     mutationFn: (jobId: string) => aegisApi.resumeJob(jobId),
     onSuccess: () => {
+      setRateLimitCountdown(null);
       toast.success('Resuming analysis from persisted checkpoint...');
       refetchJob();
     },
     onError: (e: any) => toast.error(e.message),
   });
+
+  // Cooldown timer when Groq free-tier rate limit is hit
+  useEffect(() => {
+    if (!currentJob || currentJob.status !== 'rate_limited' || !autoResumeRateLimit) {
+      setRateLimitCountdown(null);
+      return;
+    }
+    const match = String(currentJob.error_message || '').match(/~(\d+)s/);
+    const initialSec = match ? Math.min(45, Math.max(15, Number(match[1]) + 3)) : 25;
+    setRateLimitCountdown(initialSec);
+  }, [currentJob?.id, currentJob?.status, currentJob?.error_message, autoResumeRateLimit]);
+
+  useEffect(() => {
+    if (rateLimitCountdown === null || !currentJob || currentJob.status !== 'rate_limited' || !autoResumeRateLimit) {
+      return;
+    }
+    if (rateLimitCountdown <= 0) {
+      if (!resumeMut.isPending) {
+        resumeMut.mutate(currentJob.id);
+      }
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setRateLimitCountdown((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => window.clearTimeout(t);
+  }, [rateLimitCountdown, currentJob, autoResumeRateLimit, resumeMut]);
 
   const cancelMut = useMutation({
     mutationFn: (jobId: string) => aegisApi.cancelJob(jobId),
@@ -359,7 +389,25 @@ export const AnalysisWorkspacePage: React.FC = () => {
             />
           </div>
           {(advancePausedError || currentJob.error_message) && (
-            <p className="mt-2 text-xs text-amber-400">{advancePausedError || currentJob.error_message}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-400">
+              <span>{advancePausedError || currentJob.error_message}</span>
+              {currentJob.status === 'rate_limited' && (
+                <div className="flex items-center gap-2">
+                  {autoResumeRateLimit && rateLimitCountdown !== null && (
+                    <span className="text-teal-300 font-medium">
+                      Auto-resuming in {rateLimitCountdown}s...
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAutoResumeRateLimit((v) => !v)}
+                    className="underline text-slate-300 hover:text-white"
+                  >
+                    {autoResumeRateLimit ? 'Pause Auto-Resume' : 'Enable Auto-Resume'}
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </Card>
       )}

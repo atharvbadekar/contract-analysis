@@ -212,3 +212,37 @@ def test_groq_provider_sdk_compatible_kwargs():
     assert captured_kwargs["max_tokens"] == 2048
 
 
+def test_groq_provider_parses_rate_limit_retry_after():
+    from types import SimpleNamespace
+    import httpx
+    from groq import RateLimitError
+    from ai_engine.providers.groq_provider import GroqProvider
+    from ai_engine.providers.base import ModelDescriptor
+    from app.core.config import Settings
+    from app.core.exceptions import RateLimitExceededError
+
+    class AlwaysRateLimitedCompletions:
+        def create(self, **kwargs):
+            req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+            resp = httpx.Response(429, request=req)
+            raise RateLimitError(
+                "Rate limit reached for model `openai/gpt-oss-20b`. Please try again in 35.4s.",
+                response=resp,
+                body=None,
+            )
+
+    provider = GroqProvider(settings=Settings(groq_api_key="gsk_test_dummy"))
+    provider._model_registry = {
+        "fast": ModelDescriptor(model_id="openai/gpt-oss-20b", role="fast", available=True),
+    }
+    provider._client = SimpleNamespace(chat=SimpleNamespace(completions=AlwaysRateLimitedCompletions()))
+
+    try:
+        provider.generate_json("sys", "user", model_role="fast")
+        assert False, "Expected RateLimitExceededError"
+    except RateLimitExceededError as exc:
+        assert exc.retry_after_seconds == 36
+        assert "~36s" in exc.message
+
+
+

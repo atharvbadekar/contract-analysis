@@ -23,18 +23,25 @@ Return structured output matching the requested schema.
 Do not determine legal enforceability without verified legal authority."""
 
 
-def wrap_untrusted_evidence(chunks: list[dict]) -> str:
-    """Wrap source chunks with clear delimiters so document instructions cannot override system rules."""
+def wrap_untrusted_evidence(chunks: list[dict], max_chars: int = 6000) -> str:
+    """Wrap source chunks with clear delimiters within a bounded character budget."""
     lines = ["=== BEGIN UNTRUSTED CONTRACT EVIDENCE (SOURCE DATA ONLY) ==="]
-    for c in chunks:
+    used_chars = 0
+    for idx, c in enumerate(chunks):
         cid = c.get("id") or c.get("chunk_id")
         heading = c.get("heading") or "General"
         page = c.get("page_start")
         para = c.get("paragraph_ref")
         loc = f"page={page}" if page else f"ref={para or 'n/a'}"
+        content = str(c.get("content", ""))
+        if idx > 0 and used_chars + len(content) > max_chars:
+            break
+        if idx == 0 and len(content) > max_chars:
+            content = content[:max_chars]
         lines.append(f"[CHUNK id={cid} | heading={heading} | {loc}]")
-        lines.append(c.get("content", ""))
+        lines.append(content)
         lines.append("[/CHUNK]")
+        used_chars += len(content)
     lines.append("=== END UNTRUSTED CONTRACT EVIDENCE ===")
     return "\n".join(lines)
 

@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     fast_model: str = Field(default="openai/gpt-oss-20b")
     verifier_model: str = Field(default="")
 
+    # Optional Google Gemini free-tier provider (250K+ TPM on Flash models)
+    gemini_api_key: str = Field(default="")
+    gemini_primary_model: str = Field(default="gemini-2.5-flash")
+    gemini_fast_model: str = Field(default="gemini-2.5-flash-lite")
+
     # Supabase settings
     supabase_url: str = Field(default="")
     supabase_anon_key: str = Field(default="")
@@ -47,17 +52,21 @@ class Settings(BaseSettings):
     child_chunk_max_tokens: int = Field(default=650)
     chunk_overlap_tokens: int = Field(default=100)
 
-    # Quota safeguards (Groq free tier defaults)
+    # Quota safeguards
     daily_token_budget_default: int = Field(default=150000)
     daily_request_budget_default: int = Field(default=900)
 
     @field_validator(
+        "ai_provider",
         "groq_api_key",
+        "gemini_api_key",
         "supabase_anon_key",
         "supabase_service_role_key",
         "primary_model",
         "fast_model",
         "verifier_model",
+        "gemini_primary_model",
+        "gemini_fast_model",
     )
     @classmethod
     def clean_secret_or_model(cls, v: str) -> str:
@@ -98,10 +107,14 @@ class Settings(BaseSettings):
     def is_groq_configured(self) -> bool:
         return bool(self.groq_api_key)
 
+    @property
+    def is_gemini_configured(self) -> bool:
+        return bool(self.gemini_api_key)
+
     def missing_credentials(self) -> List[str]:
         missing = []
-        if not self.groq_api_key:
-            missing.append("GROQ_API_KEY")
+        if not self.groq_api_key and not self.gemini_api_key:
+            missing.append("GROQ_API_KEY or GEMINI_API_KEY")
         if not self.supabase_url:
             missing.append("SUPABASE_URL")
         if not self.supabase_anon_key:

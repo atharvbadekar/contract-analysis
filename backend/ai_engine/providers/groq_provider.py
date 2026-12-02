@@ -55,6 +55,7 @@ class GroqProvider(AIProvider):
         self._last_discovery_at: Optional[str] = None
         self._discovery_error: Optional[str] = None
         self._last_live_call_ts: float = 0.0
+        self._model_cooldowns: dict[str, float] = {}
 
     @property
     def client(self) -> Groq:
@@ -186,11 +187,60 @@ class GroqProvider(AIProvider):
             self._discovery_error = str(exc)
             return self._model_registry
 
+    def _is_model_cooling_down(self, model_id: str) -> bool:
+        until = self._model_cooldowns.get(model_id, 0.0)
+        return until > time.monotonic()
+
+    def _select_fallback_groq_model(self, excluded_ids: set[str], model_role: str) -> Optional[str]:
+        non_chat_keywords = ("whisper", "guard", "tts", "orpheus", "safeguard", "prompt-guard", "playai")
+        preferred_order = [
+            "llama-3.3-70b-versatile",
+            "qwen/qwen3-32b",
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "llama-3.1-8b-instant",
+            "gemma2-9b-it",
+        ]
+        if model_role == "fast":
+            preferred_order = [
+                "openai/gpt-oss-20b",
+                "llama-3.1-8b-instant",
+                "meta-llama/llama-4-scout-17b-16e-instruct",
+                "qwen/qwen3-32b",
+                "llama-3.3-70b-versatile",
+                "openai/gpt-oss-120b",
+            ]
+
+        active_ids = [
+            m["id"]
+            for m in self._discovered_models
+            if m.get("id")
+            and m["id"] not in excluded_ids
+            and not self._is_model_cooling_down(m["id"])
+            and not any(k in m["id"].lower() for k in non_chat_keywords)
+        ]
+        if not active_ids:
+            return None
+        for pref in preferred_order:
+            if pref in active_ids:
+                return pref
+        return active_ids[0]
+
     def resolve_model(self, model_role: str) -> ModelDescriptor:
         if not self._model_registry:
             self.discover_and_validate_models()
         desc = self._model_registry.get(model_role) or self._model_registry.get("fast")
         if desc:
+            if self._is_model_cooling_down(desc.model_id):
+                alt = self._select_fallback_groq_model({desc.model_id}, model_role)
+                if alt:
+                    return ModelDescriptor(
+                        model_id=alt,
+                        role=model_role,
+                        available=True,
+                        notes=f"Auto-switched from cooling-down {desc.model_id}",
+                    )
             return desc
         fallback_id = self.settings.primary_model if model_role == "primary" else self.settings.fast_model
         return ModelDescriptor(model_id=fallback_id, role=model_role, available=bool(self.settings.groq_api_key))
@@ -288,8 +338,9 @@ class GroqProvider(AIProvider):
 
         self._check_budget(organization_id)
 
-        max_attempts = 3
+        max_attempts = 4
         last_error: Optional[Exception] = None
+        tried_models: set[str] = {model_id}
 
         for attempt in range(1, max_attempts + 1):
             # Respectful pacing between live Groq API calls to reduce free-tier TPM/RPM bursts
@@ -366,6 +417,15 @@ class GroqProvider(AIProvider):
                     0, 0, 0, latency_ms, "rate_limited", "429"
                 )
                 wait_sec = retry_after if retry_after is not None else min(12, 4 * attempt)
+                self._model_cooldowns[model_id] = time.monotonic() + wait_sec
+
+                alt_model = self._select_fallback_groq_model(tried_models, model_role)
+                if attempt < max_attempts and alt_model:
+                    model_id = alt_model
+                    tried_models.add(alt_model)
+                    last_error = exc
+                    continue
+
                 if attempt < max_attempts and wait_sec <= 22:
                     time.sleep(wait_sec)
                     last_error = exc

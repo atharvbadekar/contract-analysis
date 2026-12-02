@@ -8,6 +8,7 @@ from fastapi.responses import Response
 
 from ai_engine.orchestration.pipeline import ContractAnalysisOrchestrator
 from ai_engine.providers.base import AIProvider
+from ai_engine.providers.gemini_provider import FallbackAIProvider, GeminiProvider
 from ai_engine.providers.groq_provider import GroqProvider
 from ai_engine.reasoning.comparison import compute_contract_diff
 from app.auth.security import (
@@ -46,7 +47,7 @@ from app.services.supabase_client import DatabaseAndStorageProvider, get_db_prov
 
 router = APIRouter()
 
-_ai_provider_instance: Optional[GroqProvider] = None
+_ai_provider_instance: Optional[AIProvider] = None
 
 
 def get_ai_provider(
@@ -55,7 +56,27 @@ def get_ai_provider(
 ) -> AIProvider:
     global _ai_provider_instance
     if _ai_provider_instance is None:
-        _ai_provider_instance = GroqProvider(settings=settings, db_provider=db)
+        provider_pref = settings.ai_provider.lower()
+        has_groq = settings.is_groq_configured
+        has_gemini = settings.is_gemini_configured
+
+        if provider_pref == "gemini" or (has_gemini and not has_groq):
+            gem = GeminiProvider(settings=settings, db_provider=db)
+            _ai_provider_instance = (
+                FallbackAIProvider(primary=gem, fallback=GroqProvider(settings=settings, db_provider=db))
+                if has_groq
+                else gem
+            )
+        elif has_groq and has_gemini:
+            groq = GroqProvider(settings=settings, db_provider=db)
+            gem = GeminiProvider(settings=settings, db_provider=db)
+            _ai_provider_instance = (
+                FallbackAIProvider(primary=gem, fallback=groq)
+                if provider_pref == "auto"
+                else FallbackAIProvider(primary=groq, fallback=gem)
+            )
+        else:
+            _ai_provider_instance = GroqProvider(settings=settings, db_provider=db)
     return _ai_provider_instance
 
 

@@ -245,4 +245,88 @@ def test_groq_provider_parses_rate_limit_retry_after():
         assert "~36s" in exc.message
 
 
+def test_groq_provider_fails_over_to_alternate_discovered_model():
+    from types import SimpleNamespace
+    import httpx
+    from groq import RateLimitError
+    from ai_engine.providers.groq_provider import GroqProvider
+    from ai_engine.providers.base import ModelDescriptor
+    from app.core.config import Settings
+
+    calls = []
+
+    class FailoverCompletions:
+        def create(self, **kwargs):
+            calls.append(kwargs["model"])
+            if kwargs["model"] == "openai/gpt-oss-120b":
+                req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+                raise RateLimitError(
+                    "Rate limit reached. Please try again in 40s.",
+                    response=httpx.Response(429, request=req),
+                    body=None,
+                )
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content='{"ok": true}'))],
+                usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15),
+            )
+
+    provider = GroqProvider(settings=Settings(groq_api_key="gsk_test_dummy"))
+    provider._model_registry = {
+        "primary": ModelDescriptor(model_id="openai/gpt-oss-120b", role="primary", available=True),
+    }
+    provider._discovered_models = [
+        {"id": "openai/gpt-oss-120b"},
+        {"id": "llama-3.3-70b-versatile"},
+        {"id": "whisper-large-v3"},
+    ]
+    provider._client = SimpleNamespace(chat=SimpleNamespace(completions=FailoverCompletions()))
+
+    resp = provider.generate_json("sys", "user", model_role="primary")
+    assert calls == ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
+    assert resp.model_id == "llama-3.3-70b-versatile"
+    assert resp.parsed_json == {"ok": True}
+
+
+def test_fallback_ai_provider_uses_fallback_on_rate_limit():
+    from ai_engine.providers.base import AIProvider, AIResponse, ModelDescriptor
+    from ai_engine.providers.gemini_provider import FallbackAIProvider
+    from app.core.exceptions import RateLimitExceededError
+
+    class RateLimitedPrimary(AIProvider):
+        def discover_and_validate_models(self):
+            return {"fast": ModelDescriptor(model_id="groq-fast", role="fast", available=True)}
+
+        def generate_json(self, *args, **kwargs):
+            raise RateLimitExceededError("rate limited", retry_after_seconds=30)
+
+        def get_model_status_summary(self):
+            return {"provider": "groq", "credentials_configured": True, "models": {}}
+
+    class HealthyFallback(AIProvider):
+        def discover_and_validate_models(self):
+            return {"fast": ModelDescriptor(model_id="gemini-2.5-flash-lite", role="fast", available=True)}
+
+        def generate_json(self, *args, **kwargs):
+            return AIResponse(
+                content='{"ok": true}',
+                parsed_json={"ok": True},
+                model_id="gemini-2.5-flash-lite",
+                input_tokens=12,
+                output_tokens=6,
+                total_tokens=18,
+                latency_ms=100,
+            )
+
+        def get_model_status_summary(self):
+            return {"provider": "gemini", "credentials_configured": True, "models": {}}
+
+    hybrid = FallbackAIProvider(primary=RateLimitedPrimary(), fallback=HealthyFallback())
+    resp = hybrid.generate_json("sys", "user", model_role="fast")
+    assert resp.model_id == "gemini-2.5-flash-lite"
+    assert resp.parsed_json == {"ok": True}
+    summary = hybrid.get_model_status_summary()
+    assert summary["fallback_provider"] == "gemini"
+
+
+
 

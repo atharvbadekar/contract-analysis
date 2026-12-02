@@ -115,7 +115,7 @@ export const AnalysisWorkspacePage: React.FC = () => {
     const terminal = ['completed', 'failed', 'cancelled', 'rate_limited', 'partially_completed'];
     if (terminal.includes(currentJob.status) || advancing || advancePausedError) return;
 
-    const delayMs = advanceFailures === 0 ? 1500 : Math.min(10000, 3000 * advanceFailures);
+    const delayMs = advanceFailures === 0 ? 2200 : Math.min(10000, 3000 * advanceFailures);
     const timer = window.setTimeout(async () => {
       setAdvancing(true);
       try {

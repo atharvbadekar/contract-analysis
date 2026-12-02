@@ -613,7 +613,7 @@ class ContractAnalysisOrchestrator:
 
             inserted_count = 0
             groups_processed_this_call = 0
-            max_groups_per_call = 2
+            max_groups_per_call = 1
             remaining_groups = False
 
             for grp_name in CUAD_GROUP_ORDER:
@@ -624,8 +624,8 @@ class ContractAnalysisOrchestrator:
                     remaining_groups = True
                     break
                 query = " ".join(c["name"] + " " + c["description"] for c in cats)
-                retrieved = retriever.retrieve(query, top_k=4)
-                ctx_chunks = [r.chunk for r in retrieved] or searchable_chunks[:4]
+                retrieved = retriever.retrieve(query, top_k=3)
+                ctx_chunks = [r.chunk for r in retrieved] or searchable_chunks[:3]
                 prompt = GROUPED_CLAUSE_PROMPT_V1.format(
                     reviewing_party=reviewing_party,
                     contract_type=contract_type,
